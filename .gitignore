@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+
+# Private runtime configuration, credentials, and session state
+config.json
+private/
+state/
+*.sqlite
+*.db
+threads.json
+rate-limit.json
+circuit-breaker.json
+.env

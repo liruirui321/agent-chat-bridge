@@ -1,0 +1,71 @@
+{
+  "bot_name": "BridgeBot",
+  "state_dir": "./state",
+  "provider": {
+    "type": "mock",
+    "model": "default",
+    "effort": "medium",
+    "timeout_seconds": 120,
+    "threads_file": "./state/threads.json",
+    "examples": {
+      "antigravity": { "type": "agy", "binary": "agy", "model": "gemini-3-flash" },
+      "codex": { "type": "codex", "binary": "codex", "model": "gpt-5" },
+      "claude_code": { "type": "claude", "binary": "claude", "model": "sonnet" },
+      "openai_compat": {
+        "type": "openai_compat",
+        "base_url": "https://api.openai.com/v1",
+        "api_key_env": "OPENAI_API_KEY",
+        "model": "gpt-4o-mini"
+      }
+    }
+  },
+  "humanize": {
+    "enabled": false,
+    "min_delay": 1.5,
+    "max_delay": 3.5,
+    "min_gap": 10.0,
+    "max_per_min": 6,
+    "max_per_hour": 120,
+    "circuit_threshold": 3
+  },
+  "plugins": {
+    "plugin_modules": [],
+    "echo": {
+      "enabled": true
+    }
+  },
+  "chats": {
+    "default": {
+      "enabled": true,
+      "mode": "selective",
+      "plain_text": true,
+      "persona": "You are a concise, helpful assistant chatting naturally in plain text.",
+      "enabled_plugins": ["echo"]
+    },
+    "demo_vip_group": {
+      "enabled": true,
+      "mode": "reply_all",
+      "plain_text": true,
+      "persona": "Reply naturally and concisely to every message in this group.",
+      "enabled_plugins": ["echo"]
+    },
+    "demo_quiet_work_group": {
+      "enabled": true,
+      "mode": "mention_only",
+      "plain_text": true,
+      "persona": "Only respond when explicitly mentioned.",
+      "enabled_plugins": []
+    },
+    "disabled_group": {
+      "enabled": false,
+      "mode": "mention_only",
+      "plain_text": true,
+      "enabled_plugins": []
+    }
+  },
+  "http_bridge": {
+    "host": "127.0.0.1",
+    "port": 8787,
+    "bearer_token_env": "ACB_BRIDGE_TOKEN"
+  }
+}
