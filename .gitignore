@@ -9,7 +9,8 @@ venv/
 .pytest_cache/
 .DS_Store
 
-# Private runtime configuration, credentials, and session state
+# Private runtime configuration, credentials, upstream checkout, and session state
+vendor/
 config.json
 private/
 state/

@@ -1,12 +1,20 @@
-# 与 RSI-Agent 合并集成指南 (RSI-Agent Integration)
+# 与 `TashanGKD/RSI-Agent` 合并集成指南 (RSI-Agent Integration)
 
-`agent-chat-bridge` 以**纯 MIT 许可协议**独立维护，不包含任何上游闭源客户端源码。若你本地已经有一套正在运行的 `RSI-Agent`（例如接好微信收发与队列的容器实例），可以通过下面任意一种方式把两套系统无缝合为一体：
+`agent-chat-bridge` 以**纯 MIT 许可协议**独立维护，不包含任何上游闭源客户端源码。下面提供三种将 `agent-chat-bridge` 与 `RSI-Agent` 结合使用的方式，推荐优先使用**方式 0**。
 
 ---
 
-## 方式 A：进程内集成（`RSIBridgeAdapter`，推荐）
+## 方式 0（最推荐，零改代码直接替换大脑）：`rsi-worker` 兼容协议模式
 
-将 `agent_chat_bridge/`（以及你自己的自定义插件包，如有）同步或安装到你的 `RSI-Agent` 运行环境中（`PYTHONPATH` 可导入即可），然后在触发器循环里调用 `RSIBridgeAdapter`：
+`agent-chat-bridge rsi-worker` 原生实现了 `TashanGKD/RSI-Agent` 的 `local-codex` HTTP 接口（`GET /health`、`POST /requests` 异步 `202 -> 200` 轮询、`POST /delivery-receipts`、`POST /runtime-heartbeat`），**无需修改 `RSI-Agent` 一行源码**即可切换 `agy` / `codex` / `claude` / `openai_compat` 大脑并挂载插件。
+
+一步安装与全流程请直接阅读：**[微信 + RSI-Agent 从零搭建完整教程](RSI_WECHAT_QUICKSTART.md)**。
+
+---
+
+## 方式 A：进程内插件集成（`RSIBridgeAdapter`）
+
+如果你希望继续保留 `RSI-Agent` 自带的后端调用循环，只复用 `agent-chat-bridge` 的插件路由体系：将 `agent_chat_bridge/`（以及你自己的自定义插件包，如有）安装或同步到 `RSI-Agent` 运行环境中，在触发器循环里调用 `RSIBridgeAdapter`：
 
 ```python
 from agent_chat_bridge.adapters.rsi_bridge import RSIBridgeAdapter
@@ -16,7 +24,6 @@ adapter = RSIBridgeAdapter.from_env(
     plugin_modules=('my_private_plugins',),  # 可选：挂载外部或私有插件模块
     plugin_config={
         'echo': {'enabled': False},
-        # 在此透传你自己的插件配置 dict
     },
 )
 
@@ -40,15 +47,11 @@ final_reply = adapter.resolve_directives(
 )
 ```
 
-优势：
-- **零网络额外开销**，继续沿用你本地的原生消息校验、防撤回与发送队列。
-- **插件热插拔**：通过 `plugin_modules`、`extra_plugins` 或 `ACB_PLUGIN_MODULES` 注入的新 `ChatPlugin`，无需重写外层循环即可直接同步给所有已启用群聊。
-
 ---
 
-## 方式 B：独立 Sidecar HTTP 服务（`HTTPBridgeClient`）
+## 方式 B：独立通用 HTTP Bridge 服务（`HTTPBridgeClient`）
 
-如果希望彻底解耦进程或跨语言调用：
+如果希望彻底解耦进程或接入自定义 Webhook 客户端（飞书 / Telegram / 其他 IM 网关）：
 
 1. 启动 `agent-chat-bridge` HTTP 服务：
    ```sh
@@ -75,5 +78,5 @@ final_reply = adapter.resolve_directives(
 
 ## 安全与权限建议
 
-- 每个群聊目录中的开关标记与配置（例如 `bridge_enabled`）以及所有 API 密钥 JSON 均应保持 `0600` 权限（`chmod 600`），并严格排除无需接入的群聊。
-- 每次升级 `agent-chat-bridge` 或外部插件包后，只需重新运行你的同步脚本并跑一遍集成测试，即可把新后端与新插件平滑推送到线上运行实例。
+- 所有密钥、Token 文件（如 `rsi-token.txt`）与群聊状态标记均应保持 `0600` 权限（`chmod 600`），状态目录保持 `0700`。
+- 每次更新 `agent-chat-bridge` 后，建议执行 `python3 -m agent_chat_bridge doctor --config config.json` 与 `python3 -m unittest discover -s tests -v` 核验权限与行为。

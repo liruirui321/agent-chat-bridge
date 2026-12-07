@@ -1,4 +1,4 @@
-"""Command-line entrypoint for agent-chat-bridge (`chat`, `serve`, `doctor`)."""
+"""Command-line entrypoint for agent-chat-bridge (`chat`, `serve`, `rsi-worker`, `doctor`)."""
 from __future__ import annotations
 import argparse
 import json
@@ -11,6 +11,7 @@ from .config import BridgeConfig, ConfigError
 from .core.router import ChatBridgeEngine
 from .transports.cli_sim import CLISimulatorTransport
 from .transports.http_bridge import HTTPBridgeTransport, resolve_bearer_token
+from .transports.rsi_worker import RSIWorkerTransport, load_worker_token
 
 
 def _load_engine(config_path: str | None) -> tuple[BridgeConfig, ChatBridgeEngine]:
@@ -52,6 +53,10 @@ def _cmd_doctor(cfg: BridgeConfig, engine: ChatBridgeEngine) -> dict:
             if val:
                 secret_files[val] = _check_secret_file(val)
 
+    rw_token = str((cfg.rsi_worker or {}).get('token_file') or '').strip()
+    if rw_token:
+        secret_files[rw_token] = _check_secret_file(rw_token)
+
     return {
         'status': 'ok',
         'bot_name': cfg.bot_name,
@@ -79,6 +84,11 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument('--host', default=None)
     p_serve.add_argument('--port', type=int, default=None)
 
+    p_rsi = sub.add_parser('rsi-worker', parents=[sub_cfg], help='Start TashanGKD/RSI-Agent compatible worker server')
+    p_rsi.add_argument('--host', default=None)
+    p_rsi.add_argument('--port', type=int, default=None)
+    p_rsi.add_argument('--token-file', default=None)
+
     sub.add_parser('doctor', parents=[sub_cfg], help='Validate configuration, providers, and 0600 secret permissions')
 
     args = parser.parse_args(argv)
@@ -93,6 +103,28 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == 'chat':
         CLISimulatorTransport(engine, default_chat=args.chat_id).start()
+        return 0
+
+    if args.cmd == 'rsi-worker':
+        rcfg = cfg.rsi_worker or {}
+        host = args.host or str(rcfg.get('host') or '127.0.0.1')
+        port = args.port or int(rcfg.get('port') or 18765)
+        token_file = args.token_file if args.token_file is not None else str(rcfg.get('token_file') or '')
+        token_env = str(rcfg.get('token_env') or 'RSI_WORKER_TOKEN')
+        try:
+            token = load_worker_token(token_file=token_file, token_env=token_env)
+        except ConfigError as exc:
+            print(f'RSI worker token error: {exc}', file=sys.stderr)
+            return 2
+        if not token:
+            print(
+                'Missing RSI worker token. Run ./scripts/setup_rsi_wechat.sh or pass --token-file / RSI_WORKER_TOKEN.',
+                file=sys.stderr,
+            )
+            return 2
+        transport = RSIWorkerTransport(engine, host=host, port=port, bearer_token=token)
+        print(f'agent-chat-bridge rsi-worker listening on http://{host}:{port} (provider={engine.provider.name})', flush=True)
+        transport.start()
         return 0
 
     hcfg = cfg.http_bridge or {}

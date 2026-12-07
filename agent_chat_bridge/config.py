@@ -87,6 +87,14 @@ class BridgeConfig:
     plugins: dict[str, Any] = field(default_factory=dict)
     chats: dict[str, ChatPolicy] = field(default_factory=dict)
     http_bridge: dict[str, Any] = field(default_factory=lambda: {'host': '127.0.0.1', 'port': 8787})
+    rsi_worker: dict[str, Any] = field(
+        default_factory=lambda: {
+            'host': '127.0.0.1',
+            'port': 18765,
+            'token_file': '',
+            'token_env': 'RSI_WORKER_TOKEN',
+        }
+    )
 
     @classmethod
     def from_file(cls, path: str | Path) -> 'BridgeConfig':
@@ -125,6 +133,10 @@ class BridgeConfig:
             plugins=dict(raw.get('plugins') or {}),
             chats=chats,
             http_bridge=dict(raw.get('http_bridge') or {'host': '127.0.0.1', 'port': 8787}),
+            rsi_worker=dict(
+                raw.get('rsi_worker')
+                or {'host': '127.0.0.1', 'port': 18765, 'token_file': '', 'token_env': 'RSI_WORKER_TOKEN'}
+            ),
         )
 
     def policy_for(self, chat_id: str) -> ChatPolicy:

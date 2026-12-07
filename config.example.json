@@ -67,5 +67,11 @@
     "host": "127.0.0.1",
     "port": 8787,
     "bearer_token_env": "ACB_BRIDGE_TOKEN"
+  },
+  "rsi_worker": {
+    "host": "127.0.0.1",
+    "port": 18765,
+    "token_file": "./private/rsi-token.txt",
+    "token_env": "RSI_WORKER_TOKEN"
   }
 }
